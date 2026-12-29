@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Forty Octaves</title>
+<meta name="claude:search" content="A playable instrument that covers the whole frequency scale, from deep bass through radio, color and X-rays to the end of known physics. Slide along a wave or press hanging, pipe-shaped keys: sound plays, visible light floods the screen with its color, and invisible zones show what a detector would see. A synth, theremin and color organ in one.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#000;color:var(--ink);font:300 16px/1.4 Bahnschrift,Barlow,"DIN Alternate",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%}
+main{position:relative;height:100dvh;min-height:480px;display:grid;grid-template-rows:27% 72px 1fr 64px}
+#wave{position:relative;touch-action:none;cursor:ew-resize;outline-offset:-6px}
+.zone{position:absolute;top:18%;transform:translateX(-50%);font-size:clamp(16px,1.7vw,22px);font-weight:300;white-space:nowrap;pointer-events:none}
+#axis{position:relative;pointer-events:none}
+#axis i{position:absolute;top:0;width:2px;height:11px;margin-left:-1px;background:var(--ink)}
+#axis span{position:absolute;top:20px;transform:translateX(-50%);white-space:nowrap;font-size:clamp(13px,1.3vw,17px);color:var(--c,var(--ink))}
+.lit #axis span{color:var(--ink)}
+#reach{position:absolute;top:4px;height:3px;background:var(--ink);opacity:.45}
+#board{position:relative;display:flex;padding:0 3%;touch-action:none;cursor:pointer}
+.set{display:flex;height:100%;align-items:flex-start}
+.sound{flex:44}.gap,.beyond{flex:9.5;margin-left:.5%}.light{flex:30;margin-left:.5%}
+.key{flex:1;height:calc(var(--h)*97%);margin:0 1px;padding:0 0 12px;border:0;border-radius:0 0 40px 40px;background:var(--k);color:var(--t);font:inherit;font-size:clamp(13px,1.15vw,16px);line-height:1.25;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:pointer;box-shadow:0 0 0 1px #000;transition:transform .16s ease-out,filter .16s;touch-action:none}
+.key small{font-size:13px;opacity:.72}
+.gap .key,.beyond .key{border:1px solid #6b6b6b;border-top:0}
+.key.on{transform:translateY(9px);transition-duration:.03s;box-shadow:0 0 0 1px #000,0 0 0 4px var(--ink)}
+.key b{font-weight:400}
+.gap .key b,.beyond .key b{writing-mode:vertical-rl;font-size:13px;line-height:1}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#bar,#read{z-index:2}
+.uv .sound .key:not(.sh){background:#cfe4ff;box-shadow:0 0 0 1px #000,0 0 22px #6ea2ff}.uv .sh{background:#1d0a45}.uv .light .key{filter:brightness(1.15) saturate(1.3)}
+.xray .key{background:rgba(185,222,240,.11);color:#dff3fb;outline:1px solid rgba(200,235,250,.5);outline-offset:-2px}
+#read{position:absolute;right:3%;bottom:76px;width:44%;text-align:right;pointer-events:none}
+#hz{font-weight:300;font-size:clamp(34px,min(5.3vw,11vh),76px);line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#what{margin:8px 0 0 auto;max-width:34em;text-wrap:balance;font-size:clamp(15px,1.4vw,18px)}
+#bar{display:flex;align-items:center;gap:8px 26px;padding:0 3%;position:relative}
+#bar>div,#bar label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+#bar button{font:inherit;color:var(--ink);background:none;border:1px solid currentColor;border-radius:22px;height:44px;padding:0 16px;cursor:pointer;white-space:nowrap;flex:none}
+.cam #bar button[aria-pressed=false],.cam #bar button:not([aria-pressed]){background:#000}
+#bar .step{width:44px;padding:0;font-size:20px}
+#bar button[aria-pressed=true]{background:var(--ink);color:var(--paper,#000);border-color:var(--ink)}
+#bar button:disabled{opacity:.35;cursor:default}
+#span{min-width:5.2em;text-align:center}
+#bar input{width:110px;height:44px;accent-color:var(--ink);cursor:pointer}
+#tip{margin-left:auto;font-size:14px;text-align:right;text-wrap:balance}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+@media(max-width:1640px){#tip{display:none}}
+@media(max-width:1200px){#bar{gap:8px 12px}#bar .w{display:none}#bar button{padding:0 12px}#bar .step{padding:0}}
+@media(max-width:760px),(pointer:coarse) and (max-width:900px) and (orientation:portrait){
+ main{grid-template-rows:19% 50px 1fr 160px}
+ #axis .m,.key small{display:none}#axis .first{left:8px!important;transform:none}#axis .last{left:auto!important;right:8px;transform:none}
+ #board{flex-wrap:wrap;align-content:flex-start;padding:0 8px}
+ .set{height:32%;margin:0!important}
+ .sound{flex:0 0 100%}.sound .key:nth-child(n+13){display:none}
+ .light{flex:0 0 100%;order:1}.gap,.beyond{flex:1 0 40%;order:2}.gap .key,.beyond .key{height:100%!important;white-space:nowrap}
+ #board{row-gap:8px}
+ .key{height:calc((.3 + var(--h)*.7)*97%)}
+ #read{left:16px;right:16px;width:auto;bottom:164px;text-align:left}
+ #hz{font-size:32px}#what{margin:2px 0 0;font-size:14px}.zone{font-size:14px!important}
+ #board{padding-bottom:86px}
+ #bar{flex-wrap:wrap;padding:0 12px;align-content:center;gap:6px 10px}
+ #bar .w{display:none}#bar input{width:84px}
+}
+@media(prefers-reduced-motion:reduce){.key{transition:none}.key.on{transform:none}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-hidden="true"></canvas>
+<main>
+ <div id="wave" role="slider" tabindex="0" aria-label="Frequency, from 1 hertz to the end of known physics" aria-valuemin="0" aria-valuemax="100" aria-valuenow="19">
+  <span class="zone" style="left:19%">music / sound</span><span class="zone" style="left:61.5%">light / color</span><span class="zone" style="left:88%">the rest</span>
+ </div>
+ <div id="axis"><div id="reach"></div></div>
+ <div id="board" role="group" aria-label="Keys"><div class="set sound"></div><div class="set gap"></div><div class="set light"></div><div class="set beyond"></div></div>
+ <canvas id="fx" aria-hidden="true"></canvas>
+ <div id="bar">
+  <div><span class="w">Octave</span><button class="step" id="down" aria-label="Octave down">−</button><span id="span"></span><button class="step" id="up" aria-label="Octave up">+</button></div>
+  <button id="hold" aria-pressed="false">Sustain</button>
+  <button id="hear" aria-pressed="true">Hear the silent parts</button>
+  <button id="rec">Record a loop</button>
+  <button id="song">Play a song</button>
+  <label><span class="w">Volume</span><input id="vol" type="range" min="0" max="100" value="70" aria-label="Volume"></label>
+  <span id="tip">Hold Shift to play a note as its color. Space sustains.</span>
+ </div>
+ <div id="read"><div id="hz">20 Hz to the end</div><p id="what">Press a key, or slide along the wave. Hold Shift to play a note as its color.</p></div>
+</main>
+<script>
+const $ = id => document.getElementById(id), TAU = Math.PI * 2, THz = 1e12, UP = 2 ** 40;
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const store = { get(k, d) { try { return localStorage.getItem('fo-' + k) ?? d } catch { return d } }, set(k, v) { try { localStorage.setItem('fo-' + k, v) } catch {} } };
+
+/* ---------- the scale: position across the screen <-> frequency ---------- */
+const RECORD = 9.02e29, PLANCK = 1.8549e43; // strongest light reported so far (3.7 PeV, LHAASO), and where physics runs out
+const MARKS = [[0, 1], [.035, 20], [.19, 440], [.345, 20e3], [.475, 400 * THz], [.507, 430 * THz], [.6, 540 * THz], [.69, 650 * THz], [.745, 750 * THz], [.765, 790 * THz], [.82, 3e16], [.88, 3e19], [.945, RECORD], [1, PLANCK]];
+function fAt(x) {
+  x = Math.min(1, Math.max(0, x));
+  let i = 1; while (i < MARKS.length - 1 && x > MARKS[i][0]) i++;
+  const [a, fa] = MARKS[i - 1], [b, fb] = MARKS[i];
+  return fa * (fb / fa) ** ((x - a) / (b - a));
+}
+function xAt(f) {
+  let i = 1; while (i < MARKS.length - 1 && f > MARKS[i][1]) i++;
+  const [a, fa] = MARKS[i - 1], [b, fb] = MARKS[i];
+  return Math.min(1, Math.max(0, a + (b - a) * Math.log(f / fa) / Math.log(fb / fa)));
+}
+const zoneOf = f => f < 20 ? 'slow' : f <= 20e3 ? 'sound' : f < 2e5 ? 'ultra' : f < 3e8 ? 'radio' : f < 3e11 ? 'micro' : f < 400 * THz ? 'heat'
+  : f <= 790 * THz ? 'light' : f < 3e16 ? 'uv' : f < 3e19 ? 'xray' : f <= RECORD * 1.001 ? 'gamma' : 'unknown';
+
+/* ---------- frequency -> color ---------- */
+const nmOf = f => 299792.458 / (f / THz);
+const lin = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+// A screen cannot show pure spectral light, so this is the usual rainbow stand-in for it.
+function lightOf(f) { // linear RGB, 0..1, so that light added to light mixes the way real light does
+  const w = nmOf(f), up = (a, b) => Math.min(1, Math.max(0, (w - a) / (b - a))) ** .8;
+  const c = w < 450 ? [Math.min(.62, .9 * up(450, 380)), 0, 1] : w < 490 ? [0, up(450, 490), 1] : w < 510 ? [0, 1, up(510, 490)] : w < 580 ? [up(510, 580), 1, 0] : [1, up(645, 580), 0];
+  const edge = Math.max(.2, Math.min(1, w > 645 ? .2 + .8 * (770 - w) / 125 : w < 440 ? .25 + .75 * (w - 380) / 60 : 1));
+  return c.map(v => lin(v) * edge);
+}
+const enc = v => Math.round(255 * (v <= .0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055));
+const css = c => `rgb(${c.map(enc)})`;
+const lum = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+function colorName(f) {
+  const w = nmOf(f);
+  return w > 625 ? 'Red' : w > 590 ? 'Orange' : w > 565 ? 'Yellow' : w > 500 ? 'Green' : w > 485 ? 'Cyan' : w > 450 ? 'Blue' : 'Violet';
+}
+
+/* ---------- words ---------- */
+const NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const ABOUT = {
+  slow: 'Too low to hear. Elephants call to each other down here.',
+  ultra: 'Ultrasound. Too high for people. This is what a bat detector picks up.',
+  radio: 'Radio. FM stations sit near 100 MHz. This is what an untuned radio picks up.',
+  micro: 'Microwaves. Wi-Fi and lunch share the same spot, 2.4 GHz.',
+  heat: 'Infrared. You glow in it all day. This is what a heat camera sees.',
+  uv: 'Ultraviolet. Bees see it. Your skin finds out later.',
+  xray: 'X-rays. They pass through you, but not so well through your bones.',
+  gamma: 'Gamma rays. Made by exploding stars and, very slightly, bananas.',
+  unknown: 'Unknown. Nobody has ever caught light this strong.' };
+function hzText(f) {
+  if (f >= 1e24) { const e = Math.floor(Math.log10(f)); return `${(f / 10 ** e).toFixed(1)} × 10${[...String(e)].map(d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).join('')} Hz`; }
+  const [d, u] = [[1e21, 'ZHz'], [1e18, 'EHz'], [1e15, 'PHz'], [THz, 'THz'], [1e9, 'GHz'], [1e6, 'MHz'], [1e3, 'kHz'], [1, 'Hz']].find(a => f >= a[0]) ?? [1, 'Hz'];
+  const v = f / d; return (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)).replace(/\.0+$/, '') + ' ' + u;
+}
+function noteText(f) {
+  const m = 69 + 12 * Math.log2(f / 440), n = Math.round(m), off = Math.round((m - n) * 100);
+  return { cls: NOTES[(n % 12 + 12) % 12], name: NOTES[(n % 12 + 12) % 12] + (Math.floor(n / 12) - 1), off };
+}
+function say(f) {
+  $('hz').textContent = hzText(f);
+  const z = zoneOf(f);
+  if (z === 'sound') { const n = noteText(f); $('what').textContent = Math.abs(n.off) < 3 ? `The note ${n.name}.` : `${Math.abs(n.off)} cents ${n.off > 0 ? 'above' : 'below'} ${n.name}.`; }
+  else if (z === 'light') $('what').textContent = `${colorName(f)} light, ${Math.round(nmOf(f))} nanometers long. It is the note ${noteText(f / UP).cls}, raised 40 octaves.`;
+  else if (f > PLANCK * .99) $('what').textContent = 'The Planck frequency. Past here, physics as we know it stops making sense.';
+  else if (Math.abs(f / RECORD - 1) < .01) $('what').textContent = 'The strongest light anyone has reported catching. It came from the direction of Cygnus.';
+  else $('what').textContent = ABOUT[z];
+}
+
+/* ---------- sound ---------- */
+let T = null; // set by the film script to schedule ahead of time
+const at = () => T ?? ac.currentTime;
+let ac, out, wet, timbre, clips, hear = store.get('hear', '1') === '1';
+const level = () => ($('vol').value / 100) ** 2;
+function wake(ctx) {
+  if (!ac) {
+    ac = ctx ?? new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    out = ac.createGain(); out.gain.value = level();
+    const squash = ac.createDynamicsCompressor();
+    squash.threshold.value = -14; squash.ratio.value = 8; squash.attack.value = .003; squash.release.value = .2;
+    const headroom = ac.createGain(); headroom.gain.value = .75; // headroom, so full chords never clip
+    out.connect(squash).connect(headroom).connect(ac.destination);
+    const n = ac.sampleRate * 2.2 | 0, room = ac.createBuffer(2, n, ac.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = room.getChannelData(ch); let y = 0; for (let i = 0; i < n; i++) { y += .35 * (Math.random() * 2 - 1 - y); d[i] = y * (1 - i / n) ** 3.5; } }
+    const verb = ac.createConvolver(); verb.buffer = room;
+    wet = ac.createGain(); wet.gain.value = 1; wet.connect(verb).connect(out);
+    const h = [0, 1, .3, .17, .09, .06, .035, .02, .012];
+    timbre = ac.createPeriodicWave(new Float32Array(h.length), new Float32Array(h));
+    clips = { ultra: clip(1, bats), radio: clip(3, hiss), xray: clip(4, (d, r) => geiger(d, r, 11)), gamma: clip(4, (d, r) => geiger(d, r, 42)) };
+  }
+  if (ac.state !== 'running' && ac.resume) ac.resume();
+}
+// High tones feel far louder and can hurt, so they are turned down; deep ones are lifted a little.
+const gainFor = f => .2 * (f < 220 ? Math.min(1.7, (220 / f) ** .35) : f > 1500 ? (1500 / f) ** .65 : 1);
+// What the machines hear: a bat detector, an untuned radio, a Geiger counter.
+function clip(sec, fill) { const n = ac.sampleRate * sec, b = ac.createBuffer(1, n, ac.sampleRate); fill(b.getChannelData(0), ac.sampleRate); return b; }
+function bats(d, r) { for (let k = 0; k < 9; k++) { const s = (.02 + k * .105 - k * k * .001) * r | 0, n = .012 * r | 0; let ph = 0; for (let i = 0; i < n; i++) { const u = i / n; ph += TAU * (5200 - 3000 * u) / r; d[s + i] = Math.sin(ph) * Math.sin(Math.PI * u) * .5; } } }
+function hiss(d) { let a = 0, b = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; a += .3 * (w - a); b += .04 * (a - b); d[i] = (a - b) * .42; } const n = 2000; for (let i = 0; i < n; i++) d[d.length - n + i] = d[d.length - n + i] * (1 - i / n) + d[i] * i / n; }
+function geiger(d, r, rate) { for (let t = .01; t < d.length / r - .02; t += -Math.log(1 - Math.random()) / rate + .004) { const s = t * r | 0, v = .5 + Math.random() * .3; for (let i = 0; i < .006 * r; i++) d[s + i] += v * Math.exp(-i / (.0009 * r)) * Math.sin(TAU * 2600 * i / r); } }
+const sings = z => z === 'sound' || hear && !['slow', 'heat', 'unknown'].includes(z);
+const whistle = f => 420 + 900 * Math.abs((Math.log2(f) * 1.7) % 2 - 1);
+function audio(f) {
+  const z = zoneOf(f); if (!sings(z)) return null;
+  const light = z === 'light', note = light || z === 'sound', t = at(), amp = ac.createGain(), send = ac.createGain();
+  const pitch = nf => light ? nf / UP : z === 'sound' ? nf : z === 'radio' ? whistle(nf) : 120;
+  const loud = nf => note ? gainFor(pitch(nf)) * (light ? .75 : 1) : { ultra: .3, radio: .2, micro: .085, uv: .035, xray: .3, gamma: .3 }[z];
+  const rest = note ? .62 : 1, peak = loud(f), srcs = [], tuned = [];
+  amp.gain.setValueAtTime(0, t);
+  amp.gain.linearRampToValueAtTime(peak, t + (note && !light ? .007 : .035));
+  amp.gain.setTargetAtTime(peak * rest, t + .04, .35);
+  send.gain.value = light ? .5 : .16;
+  const osc = (type, cents, vol) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    type ? o.type = type : o.setPeriodicWave(timbre);
+    o.frequency.setValueAtTime(pitch(f), t); o.detune.value = cents; g.gain.value = vol;
+    o.connect(g).connect(amp); o.start(t); srcs.push(o); tuned.push(o);
+  };
+  if (light) { osc('sine', -5, .5); osc('sine', 5, .5); osc('sine', 1203, .14); }
+  else if (z === 'sound') { osc(null, 0, .75); osc(null, 3, .25); }
+  else if (z === 'micro' || z === 'uv') { osc(null, 0, 1); osc(z === 'uv' ? 'sawtooth' : 'triangle', 1200, .5); }
+  else {
+    const b = ac.createBufferSource(); b.buffer = clips[z]; b.loop = true; b.connect(amp); b.start(t, z === 'ultra' ? 0 : Math.random() * 2); srcs.push(b);
+    if (z === 'radio') osc('sine', 0, .07);
+  }
+  amp.connect(out); amp.connect(send).connect(wet);
+  return {
+    z,
+    glide(nf) { const n = at(); tuned.forEach(o => o.frequency.setTargetAtTime(pitch(nf), n, .012)); if (note) { amp.gain.cancelScheduledValues(n); amp.gain.setTargetAtTime(loud(nf) * rest, n, .05); } },
+    stop() {
+      const n = at(), tail = light ? .4 : note ? .11 : .05;
+      if (amp.gain.cancelAndHoldAtTime) amp.gain.cancelAndHoldAtTime(n); else { const v = amp.gain.value; amp.gain.cancelScheduledValues(n); amp.gain.setValueAtTime(v, n); }
+      amp.gain.setTargetAtTime(0, n, tail); srcs.forEach(o => o.stop(n + tail * 9));
+      srcs[0].onended = () => { amp.disconnect(); send.disconnect(); };
+      if (z === 'micro' && n - t > .3) ding(n + .06);
+    }
+  };
+}
+function ding(t) { // lunch is ready
+  for (const [f, v] of [[2093, .11], [5274, .025]]) {
+    const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.setTargetAtTime(0, t + .01, .28);
+    o.connect(g); g.connect(out); g.connect(wet); o.start(t); o.stop(t + 2.4);
+  }
+}
+
+/* ---------- voices: everything being played, by any hand ---------- */
+const voices = new Set(), byId = new Map();
+let sustain = false;
+function start(id, f, key) {
+  note('s', id, f, key); stopVoice(id); wake();
+  for (const v of voices) if (v.kept && key && v.key === key) quiet(v);
+  if (key) key.el.classList.add('on');
+  const v = { f, key, x: xAt(f), col: zoneOf(f) === 'light' ? lightOf(f) : null, held: true, kept: false, lv: 0, au: audio(f) };
+  voices.add(v); byId.set(id, v); say(f); run();
+}
+function glide(id, f) {
+  const v = byId.get(id); if (!v) return start(id, f);
+  note('g', id, f);
+  const z = zoneOf(f), want = sings(z) ? z : null;
+  v.f = f; v.x = xAt(f); v.col = z === 'light' ? lightOf(f) : null;
+  if ((v.au ? v.au.z : null) !== want) { v.au?.stop(); v.au = audio(f); } else v.au?.glide(f);
+  say(f);
+}
+function quiet(v) {
+  v.held = v.kept = false; v.au?.stop(); v.au = null;
+  if (v.key && ![...voices].some(o => o.held && o.key === v.key)) v.key.el.classList.remove('on');
+}
+function end(id) { if (byId.has(id)) note('e', id); stopVoice(id); }
+function stopVoice(id) {
+  const v = byId.get(id); if (!v) return; byId.delete(id);
+  if (sustain) v.kept = true; else quiet(v);
+}
+function setSustain(on) {
+  sustain = on; $('hold').setAttribute('aria-pressed', on);
+  if (!on) for (const v of voices) if (v.kept) quiet(v);
+}
+function allOff() { setSustain(false); for (const id of [...byId.keys()]) if (id[0] !== '~') end(id); }
+
+/* ---------- loops and songs: played back through the same voices as your hands ---------- */
+const players = new Map(); let rec = null, beat = 0;
+function note(type, id, f, key) { if (rec && id[0] !== '~') { rec.t0 ??= performance.now(); rec.ev.push({ t: (performance.now() - rec.t0) / 1000, type, id, f, key }); } }
+function playBack(tag, ev, len, loop, done) { stopBack(tag); players.set(tag, { ev, len, loop, done, i: 0, t0: performance.now() }); beat ||= setInterval(tick, 8); tick(); }
+function hush(tag) { for (const id of [...byId.keys()]) if (id.startsWith('~' + tag)) stopVoice(id); }
+function stopBack(tag) { const p = players.get(tag); if (!p) return; players.delete(tag); hush(tag); if (!players.size) { clearInterval(beat); beat = 0; } p.done?.(); }
+function tick() {
+  for (const [tag, p] of players) {
+    const t = (performance.now() - p.t0) / 1000;
+    while (p.i < p.ev.length && p.ev[p.i].t <= t) { const e = p.ev[p.i++], id = '~' + tag + e.id; e.type === 's' ? start(id, e.f, e.key) : e.type === 'g' ? glide(id, e.f) : stopVoice(id); }
+    if (t >= p.len) { if (p.loop) { hush(tag); p.i = 0; p.t0 += p.len * 1000; } else stopBack(tag); }
+  }
+}
+const SONGS = [ // note as semitones above middle C, then beats. Both tunes are long out of copyright.
+  ['4 1 4 1 5 1 7 1 7 1 5 1 4 1 2 1 0 1 0 1 2 1 4 1 4 1.5 2 .5 2 2 4 1 4 1 5 1 7 1 7 1 5 1 4 1 2 1 0 1 0 1 2 1 4 1 2 1.5 0 .5 0 2', 160],
+  ['0 1 0 1 7 1 7 1 9 1 9 1 7 2 5 1 5 1 4 1 4 1 2 1 2 1 0 2', 140]];
+function songEvents([notes, bpm]) { // once as sound, then the same tune 40 octaves up, as color
+  const n = notes.split(' ').map(Number), ev = []; let t = 0;
+  for (const light of [false, true]) {
+    for (let i = 0; i < n.length; i += 2) {
+      const f = 440 * 2 ** ((n[i] - 9) / 12), k = light ? lightKeys[(n[i] + 6) % 12] : soundKeys.find(k => Math.abs(k.f / f - 1) < .001), d = n[i + 1] * 60 / bpm;
+      ev.push({ t, type: 's', id: 'n', f: light ? k.f : f, key: k }, { t: t + d * .86, type: 'e', id: 'n' }); t += d;
+    }
+    t += .5;
+  }
+  return [ev, t + .5];
+}
+
+/* ---------- the keys: longer wave, longer key ---------- */
+const LOW = ['KeyZ', 'KeyS', 'KeyX', 'KeyD', 'KeyC', 'KeyV', 'KeyG', 'KeyB', 'KeyH', 'KeyN', 'KeyJ', 'KeyM'];
+const HIGH = ['KeyQ', 'Digit2', 'KeyW', 'Digit3', 'KeyE', 'KeyR', 'Digit5', 'KeyT', 'Digit6', 'KeyY', 'Digit7', 'KeyU'];
+const codes = [...LOW, ...HIGH], sharp = i => [1, 3, 6, 8, 10].includes(i % 12);
+const keyOf = new Map();
+function makeKey(set, t, name, hint, bg, ink, short) {
+  const el = document.createElement('button'); el.className = short ? 'key sh' : 'key'; el.tabIndex = -1; el.type = 'button';
+  el.style.cssText = `--h:${((.4 + .6 * Math.exp(-2.3 * t)) * (short ? .84 : 1)).toFixed(3)};--k:${bg};--t:${ink}`;
+  const b = document.createElement('b'); b.textContent = name; el.append(b);
+  if (hint) { const s = document.createElement('small'); s.textContent = hint; el.append(s); }
+  document.querySelector('.' + set).append(el);
+  const k = { el, f: 0 }; keyOf.set(el, k); return k;
+}
+const soundKeys = codes.map((c, i) => { const g = Math.round(255 - 75 * i / 23); return makeKey('sound', i / 23 * .52, NOTES[i % 12], c.slice(-1), sharp(i) ? '#2d2d2d' : `rgb(${g},${g},${g})`, sharp(i) ? '#fff' : '#000', sharp(i)); });
+const oddKeys = {};
+function oddKey(set, t, f, n) { const k = makeKey(set, t, n, '', '#000', '#fff'); k.f = f; k.el.setAttribute('aria-label', `${n}, ${hzText(f)}`); oddKeys[n] = k; }
+[[40e3, 'Ultrasound'], [1e6, 'AM radio'], [100e6, 'FM radio'], [2.4e9, 'Wi-Fi'], [30 * THz, 'Body heat']].forEach(([f, n], i) => oddKey('gap', .5 + i * .02, f, n));
+const lightKeys = NOTES.map((_, i) => { // F sharp to F: the one octave our eyes can see
+  const f = 440 * 2 ** ((66 + i - 69) / 12) * UP, c = lightOf(f), n = NOTES[(i + 6) % 12];
+  const k = makeKey('light', .6 + i / 11 * .25, n, '', css(c), lum(c) > .18 ? '#000' : '#fff');
+  k.f = f; k.el.setAttribute('aria-label', `${colorName(f)}, ${hzText(f)}`); return k;
+});
+[[1000 * THz, 'Sunburn'], [7.2e18, 'X-ray'], [3.5e20, 'Banana'], [RECORD, 'Record'], [PLANCK, 'The end']].forEach(([f, n], i) => oddKey('beyond', .87 + i * .03, f, n));
+let octave = Math.min(8, Math.max(0, +store.get('octave', 3) || 0));
+function setOctave(o) {
+  octave = Math.min(8, Math.max(0, o)); store.set('octave', octave);
+  soundKeys.forEach((k, i) => { k.f = 440 * 2 ** ((12 * (octave + 1) + i - 69) / 12); k.el.setAttribute('aria-label', NOTES[i % 12] + (octave + (i / 12 | 0))); });
+  $('span').textContent = `C${octave} to B${octave + 1}`;
+  $('down').disabled = octave === 0; $('up').disabled = octave === 8;
+  const a = xAt(soundKeys[0].f), b = xAt(soundKeys[23].f);
+  $('reach').style.cssText = `left:${a * 100}%;width:${(b - a) * 100}%`;
+}
+setOctave(octave);
+
+/* ---------- axis ---------- */
+[[.035, '20 Hz', 'first'], [.19, '440 Hz'], [.345, '20 kHz'], [.393, 'radio', 'm'], [.445, 'heat', 'm'], [.507, '430 THz', '', 430], [.6, '540 THz', 'm', 540], [.69, '650 THz', 'm', 650], [.745, '750 THz', 'm', 750], [.795, 'UV', 'm'], [.85, 'X-ray'], [.912, 'gamma', 'm'], [.972, '?', 'last']].forEach(([x, t, cls, c]) => {
+  const i = document.createElement('i'); i.style.left = x * 100 + '%'; $('axis').append(i);
+  const s = document.createElement('span'); s.textContent = t; s.className = cls || ''; s.style.left = x * 100 + '%';
+  if (c) { let l = lightOf(c * THz); l = l.map(v => v + (1 - v) * .12); s.style.setProperty('--c', css(l)); }
+  $('axis').append(s);
+});
+
+/* ---------- hands ---------- */
+const pointers = new Map(), pos = e => fAt(e.clientX / innerWidth);
+const under = e => keyOf.get(document.elementFromPoint(e.clientX, e.clientY)?.closest('.key'));
+$('wave').addEventListener('pointerdown', e => { if (e.button) return; pointers.set(e.pointerId, { wave: true }); start('p' + e.pointerId, pos(e)); });
+$('board').addEventListener('pointerdown', e => {
+  if (e.button) return; e.preventDefault(); document.activeElement?.blur();
+  if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
+  const k = under(e); pointers.set(e.pointerId, { key: k }); if (k) start('p' + e.pointerId, k.f, k);
+});
+addEventListener('pointermove', e => {
+  const p = pointers.get(e.pointerId); if (!p) return;
+  const id = 'p' + e.pointerId;
+  if (p.wave) return glide(id, pos(e));
+  const steps = e.getCoalescedEvents?.() ?? [];
+  for (const s of steps.length ? steps : [e]) { const k = under(s); if (k === p.key) continue; p.key = k; k ? start(id, k.f, k) : end(id); }
+});
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (pointers.delete(e.pointerId)) end('p' + e.pointerId); });
+addEventListener('contextmenu', e => { if (e.target.closest('#board,#wave')) e.preventDefault(); });
+
+let slideX = .19, slideT;
+$('wave').addEventListener('keydown', e => {
+  const d = { ArrowRight: .005, ArrowUp: .005, ArrowLeft: -.005, ArrowDown: -.005, PageUp: .05, PageDown: -.05 }[e.key];
+  if (!d) return; e.preventDefault(); e.stopPropagation();
+  slideX = Math.min(1, Math.max(0, slideX + d)); const f = fAt(slideX);
+  $('wave').setAttribute('aria-valuenow', Math.round(slideX * 100)); $('wave').setAttribute('aria-valuetext', hzText(f));
+  glide('slide', f); clearTimeout(slideT); slideT = setTimeout(() => end('slide'), 500);
+});
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const i = codes.indexOf(e.code);
+  if (i >= 0) { e.preventDefault(); if (!e.repeat) { const k = e.shiftKey ? lightKeys[(i + 6) % 12] : soundKeys[i]; start(e.code, k.f, k); } return; }
+  if (e.target.matches('#bar button,#bar input')) return;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) setSustain(true); }
+  if (e.key === 'ArrowLeft') setOctave(octave - 1);
+  if (e.key === 'ArrowRight') setOctave(octave + 1);
+});
+addEventListener('keyup', e => { end(e.code); if (e.code === 'Space' && !e.target.matches('#bar button,#bar input')) setSustain(false); });
+addEventListener('blur', allOff);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { stopBack('loop'); stopBack('song'); allOff(); } });
+
+$('down').onclick = () => setOctave(octave - 1);
+$('up').onclick = () => setOctave(octave + 1);
+$('hold').onclick = () => setSustain(!sustain);
+$('hear').setAttribute('aria-pressed', hear);
+$('hear').onclick = () => { hear = !hear; store.set('hear', hear ? 1 : 0); $('hear').setAttribute('aria-pressed', hear); if (!hear) for (const v of voices) if (v.au && v.au.z !== 'sound') { v.au.stop(); v.au = null; } };
+$('rec').onclick = () => {
+  if (players.has('loop')) return stopBack('loop');
+  if (!rec) { rec = { ev: [], t0: null }; $('rec').textContent = 'Stop and loop'; $('rec').setAttribute('aria-pressed', true); return; }
+  const { ev, t0 } = rec; rec = null; $('rec').setAttribute('aria-pressed', false); $('rec').textContent = 'Record a loop';
+  if (ev.length) { $('rec').textContent = 'Stop the loop'; playBack('loop', ev, Math.max(.3, (performance.now() - t0) / 1000), true, () => $('rec').textContent = 'Record a loop'); }
+};
+let nextSong = 0;
+$('song').onclick = () => {
+  if (players.has('song')) return stopBack('song');
+  const [ev, len] = songEvents(SONGS[nextSong++ % SONGS.length]); $('song').textContent = 'Stop the song';
+  playBack('song', ev, len, false, () => $('song').textContent = 'Play a song');
+};
+$('vol').value = store.get('vol', 70);
+$('vol').oninput = () => { store.set('vol', $('vol').value); if (ac) out.gain.setTargetAtTime(level(), ac.currentTime, .02); };
+// After a mouse click on a control, give the letter keys and Space straight back to the instrument.
+for (const c of document.querySelectorAll('#bar button,#bar input')) c.addEventListener('pointerup', () => setTimeout(() => c.blur()));
+
+/* ---------- picture ---------- */
+const cv = $('view'), g = cv.getContext('2d'), fxc = $('fx'), q = fxc.getContext('2d');
+const TINT = { slow: [0, 0, 0], sound: [0, 0, 0], ultra: [0, .008, .014], radio: [.02, .02, .02], micro: [.12, .06, .008], heat: [.012, 0, .04], uv: [.02, 0, .11], xray: [.008, .025, .035], gamma: [.015, .022, .006], unknown: [0, 0, 0] };
+const fx = Object.fromEntries(Object.keys(TINT).map(k => [k, 0])); let fxX = .5, flecks = [], snowT = 0, snowAt = [0, 0], dirty = false;
+const snow = document.createElement('canvas'); snow.width = snow.height = 256;
+{ const c = snow.getContext('2d'), im = c.createImageData(256, 256); for (let i = 0; i < im.data.length; i += 4) { im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = Math.random() ** 3 * 255; } c.putImageData(im, 0, 0); }
+// One hand, two cameras: joints from palm to fingertip, in hand heights.
+const FINGERS = [[-.07, .8, -.2, .66, -.28, .54, -.32, .46], [-.05, .78, -.1, .5, -.125, .3, -.135, .17, -.14, .08], [-.01, .78, -.02, .47, -.02, .25, -.02, .1, -.02, 0], [.03, .78, .06, .5, .075, .29, .085, .16, .09, .07], [.07, .8, .13, .55, .16, .39, .18, .29, .19, .21]];
+const hands = {};
+function makeHand(kind, h) {
+  const c = document.createElement('canvas'); c.width = h * .8; c.height = h * 1.18; const k = c.getContext('2d');
+  k.translate(h * .42, h * .12); k.lineCap = k.lineJoin = 'round';
+  const line = (pts, w) => { k.lineWidth = w * h; k.beginPath(); for (let i = 0; i < pts.length; i += 2) k.lineTo(pts[i] * h, pts[i + 1] * h); k.stroke(); if (pts.length > 9 && pts[0] === pts[pts.length - 2]) { k.fillStyle = k.strokeStyle; k.fill(); } };
+  const flesh = grow => { FINGERS.forEach(f => line(f, .088 + grow)); line([-.1, .55, .12, .57, .1, .8, -.07, .8, -.1, .55], .1 + grow); line([-.02, .62, .03, .62, .03, .8, -.02, .8, -.02, .62], .13 + grow); line([0, .85, 0, 1.3], .19 + grow); };
+  if (kind === 'heat') {
+    [['#5a1277', .05], ['#b0245f', .025], ['#ee5b25', 0], ['#ffb62e', -.032], ['#fff3b8', -.06]].forEach(([col, grow]) => { k.strokeStyle = col; flesh(grow); });
+  } else {
+    k.strokeStyle = '#38596a'; flesh(0);
+    k.strokeStyle = k.fillStyle = '#e9f7ff';
+    const knob = (x, y, w) => { k.beginPath(); k.arc(x * h, y * h, w * h, 0, TAU); k.fill(); };
+    const bone = (x, y, X, Y, w) => { const a = .1, dx = X - x, dy = Y - y; const p = [x + dx * a, y + dy * a, X - dx * a, Y - dy * a]; line(p, w); knob(p[0], p[1], w * .8); knob(p[2], p[3], w * .72); };
+    FINGERS.forEach(f => { for (let i = 0; i + 3 < f.length; i += 2) bone(f[i], f[i + 1], f[i + 2], f[i + 3], .034 - i * .0025); });
+    [[-.06, .85], [-.015, .84], [.03, .84], [.07, .86], [-.035, .895], [.01, .89], [.05, .905]].forEach(([x, y]) => knob(x, y, .021));
+    bone(-.04, .92, -.05, 1.35, .045); bone(.045, .94, .05, 1.35, .036);
+  }
+  return c;
+}
+let W, H, rainbow, midY, last = 0, busy = false, glow = 0, shade = [0, 0, 0], clock = 0, src = [];
+function size() {
+  const d = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  for (const c of [cv, fxc]) { c.width = W * d; c.height = H * d; }
+  g.setTransform(d, 0, 0, d, 0, 0); q.setTransform(d, 0, 0, d, 0, 0);
+  hands.h = Math.min(H * .56, W * .5); for (const k of ['heat', 'xray']) hands[k] = makeHand(k, hands.h * d);
+  const r = $('wave').getBoundingClientRect(); midY = r.top + r.height * .66;
+  rainbow = g.createLinearGradient(0, 0, W, 0);
+  rainbow.addColorStop(0, '#fff'); rainbow.addColorStop(.34, '#b4b4b4'); rainbow.addColorStop(.455, '#a89c9c');
+  for (let x = .48; x < .765; x += .015) { const c = lightOf(fAt(x)), m = Math.max(...c); rainbow.addColorStop(x, css(c.map(v => v / m))); }
+  rainbow.addColorStop(.83, '#8a7f9c'); rainbow.addColorStop(.94, '#8d8d8d'); rainbow.addColorStop(1, '#4a4a4a');
+  draw(0);
+}
+function draw(dt) {
+  const ease = tau => 1 - Math.exp(-dt / tau);
+  if (!calm.matches) clock += dt;
+  const mix = [0, 0, 0]; let lit = false; const now = [], want = {};
+  for (const v of voices) {
+    v.lv += ((v.held ? 1 : 0) - v.lv) * ease(v.held ? .045 : .28);
+    if (v.held) { const z = zoneOf(v.f); if (z !== 'light') { want[z] = 1; fxX = v.x; } }
+    if (v.held && v.col) { lit = true; now.push(v.x); v.col.forEach((c, i) => mix[i] += c); }
+    if (!v.held && v.lv < .01) voices.delete(v);
+  }
+  // Light rises fast and leaves slowly, so quick playing changes the color without strobing.
+  if (lit) {
+    const top = Math.max(1, ...mix), k = glow < .02 ? 1 : ease(.1);
+    shade = shade.map((c, i) => c + (mix[i] / top - c) * k); src = now;
+  }
+  glow += ((lit ? (calm.matches ? .5 : 1) : 0) - glow) * ease(lit ? .1 : .9);
+  if (!lit && glow < .004) glow = 0;
+  for (const z in fx) { fx[z] += ((want[z] ?? 0) - fx[z]) * ease(want[z] ? .12 : .3); if (!want[z] && fx[z] < .004) fx[z] = 0; }
+  const field = shade.map((c, i) => Object.keys(fx).reduce((a, z) => a + TINT[z][i] * fx[z], c * glow)).map(v => Math.min(1, v)), dark = lum(field) > .2;
+  document.documentElement.style.setProperty('--ink', dark ? '#000' : '#fff');
+  document.documentElement.style.setProperty('--paper', dark ? '#fff' : '#000');
+  document.body.classList.toggle('lit', glow > .06); document.body.classList.toggle('uv', fx.uv > .3); document.body.classList.toggle('xray', fx.xray > .3); document.body.classList.toggle('cam', fx.xray + fx.heat > .05);
+  g.fillStyle = css(field); g.fillRect(0, 0, W, H);
+  if (glow > .01) { // shades of the same color, spreading out as wavefronts
+    const R = Math.hypot(W, H), gap = 150 - 70 * ((src[0] ?? .7) - .55) / .45;
+    g.lineWidth = gap * .5;
+    for (const x of src.slice(0, 4)) for (let r = (clock * 46) % gap; r < R; r += gap) {
+      g.strokeStyle = css(shade.map(c => c * glow * .8)); g.globalAlpha = .5 * (1 - r / R);
+      g.beginPath(); g.arc(x * W, midY, r, 0, TAU); g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+  detectors(dt);
+  const A = Math.min(16, H * .02), lift = Math.min(62, H * .075), path = new Path2D();
+  const live = [...voices].map(v => ({ x: v.x, a: v.lv, k: 10 + 46 * v.x }));
+  for (let px = 0; px <= W; px += 2) {
+    const x = px / W; let y = -A * Math.sin(TAU * (9 * x - .16)), s = 0;
+    for (const v of live) { const d = (x - v.x) / .085; if (d * d < 9) s += v.a * Math.exp(-d * d) * Math.cos(TAU * (v.k * (x - v.x) - clock * 2.2)); }
+    y -= lift * Math.tanh(s);
+    if (fx.unknown && x > .7) { const n = 4 + 18 * fx.unknown, w = Math.min(1, (x - .7) / .2) * fx.unknown; const step = Math.round(Math.sin(Math.floor(px / n) * 78.2) * 3) * 9; y += (step - y) * w; } px ? path.lineTo(px, midY + y) : path.moveTo(px, midY + y);
+  }
+  const over = Math.min(1, glow * 5);
+  g.lineWidth = 3; g.lineJoin = 'round';
+  if (over < 1) { g.globalAlpha = 1 - over; g.strokeStyle = rainbow; g.stroke(path); }
+  if (over > 0) { g.globalAlpha = over; g.strokeStyle = dark ? '#000' : '#fff'; g.stroke(path); }
+  g.globalAlpha = 1;
+}
+function detectors(dt) {
+  if (calm.matches) snowT = 0; else if ((snowT -= dt) < 0) { snowT = .07; snowAt = [Math.random() * 256 | 0, Math.random() * 256 | 0]; }
+  const still = calm.matches;
+  if (fx.radio) { g.globalAlpha = fx.radio * .3; for (let x = -snowAt[0]; x < W; x += 256) for (let y = -snowAt[1]; y < H; y += 256) g.drawImage(snow, x, y); }
+  if (fx.ultra) { g.strokeStyle = '#7fd6ff'; g.lineWidth = 2; for (let i = 0; i < 7; i++) { const r = ((clock * .9 + i / 7) % 1) * W * .4; g.globalAlpha = fx.ultra * .6 * (1 - r / (W * .4)); g.beginPath(); g.arc(fxX * W, midY, r, 0, TAU); g.stroke(); } }
+  if (fx.micro) { g.globalAlpha = fx.micro; const m = g.createRadialGradient(fxX * W, H * .75, 0, fxX * W, H * .75, W * .45); m.addColorStop(0, '#b06a10'); m.addColorStop(1, '#b06a1000'); g.fillStyle = m; g.fillRect(0, 0, W, H); }
+  g.globalAlpha = 1;
+  q.clearRect(0, 0, W, H);
+  for (const k of ['heat', 'xray']) if (fx[k]) { const h = hands.h, c = hands[k], w = h * .8; q.globalAlpha = fx[k] * (k === 'heat' ? .94 : .86); q.drawImage(c, W * (W < 760 ? .5 : .44) - w * .52, H - h * 1.02, w, h * 1.18); }
+  if (fx.gamma && dt) { const n = fx.gamma * (still ? 25 : 90) * dt; for (let i = 0; i < n || Math.random() < n - i; i++) { if (i > 12) break; const a = Math.random() * TAU, l = Math.random() ** 4 * 60; flecks.push([Math.random() * W, Math.random() * H, Math.cos(a) * l, Math.sin(a) * l, 1]); } }
+  q.strokeStyle = '#f2ffe0'; q.lineCap = 'round'; q.lineWidth = 2.4;
+  for (const f of flecks) { q.globalAlpha = Math.max(0, f[4]); q.beginPath(); q.moveTo(f[0], f[1]); q.lineTo(f[0] + f[2] + .1, f[1] + f[3]); q.stroke(); f[4] -= dt * 3; }
+  flecks = flecks.filter(f => f[4] > 0); q.globalAlpha = 1;
+  dirty = flecks.length > 0 || Object.values(fx).some(v => v > 0);
+}
+function frame(t) {
+  draw(Math.min(.25, (t - last) / 1000)); last = t;
+  if (voices.size || glow > 0 || dirty) requestAnimationFrame(frame); else { busy = false; draw(0); }
+}
+function run() { if (!busy) { busy = true; last = performance.now(); requestAnimationFrame(frame); } }
+addEventListener('resize', size); size();
+/*
+⠀  ⠀⣠⠶⠾⠟⠃⠀⠀⠀⠀⠀⠀⠈⠙⠳⣆
+    ⣤ ⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀ ⢠ ⣶⣶
+⠘⠁ ⢶⢾⣯⣍⡁⠀⠀⠀⠀  ⢰ ⣨⣿⢸⠄
+⣠⢾ ⣾⣿⣿⣷⠀⠀⠀⠀     ⢠ ⣿⡿⡎
+⠃⢹ ⢿⣿⡟⣹⠀⠀⠀     ⠀⠘ ⣉⣑⠁
+  ⠀⠙ ⣤⠔⠋
+
+*/
+</script>
+</body>
+</html>
