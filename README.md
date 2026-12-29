@@ -20,6 +20,7 @@ Sound and light are different kinds of wave: sound is shaking air, light is not.
 - On a computer keyboard, the letter on each key plays it. **Shift** plays that note as its color, **Space** holds notes, and the left and right arrows change octave.
 - Hold two colors and the light mixes.
 - **Record a loop** repeats what you play. **Play a song** plays a tune as sound, then as color.
+- **Play a picture** reads any photo from left to right and plays its colors. You can also drop or paste one. Grey parts play sound keys, black is a rest, and pink plays red and violet together, because pink isn't in the rainbow. The picture stays on your device.
 - **Hear the silent parts** turns off the made-up tones for light and the detector noises.
 
 ## What is real and what is not

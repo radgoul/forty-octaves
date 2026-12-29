@@ -47,8 +47,18 @@ main{position:relative;height:100dvh;min-height:480px;display:grid;grid-template
 #bar input{width:110px;height:44px;accent-color:var(--ink);cursor:pointer}
 #tip{margin-left:auto;font-size:14px;text-align:right;text-wrap:balance}
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+#photo{position:absolute;right:31%;bottom:76px;z-index:2;line-height:0}
+#photo[hidden]{display:none}
+#photo canvas{height:min(20vh,190px);max-width:17vw;object-fit:cover;border-radius:6px;cursor:pointer}
+#photo i{position:absolute;top:-5px;bottom:-5px;left:0;width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px #000;pointer-events:none;opacity:0}
+#photo i.go{opacity:1;animation:scan var(--len) linear forwards}
+@keyframes scan{to{left:100%}}
+#shut{position:absolute;top:-16px;right:-16px;width:36px;height:36px;border:1px solid #fff;border-radius:50%;background:#000;color:#fff;font:20px/1 inherit;cursor:pointer}
+.pic #read{width:27%}.pic #hz{font-size:clamp(30px,min(4.4vw,9vh),64px)}
+.drop::after{content:"Drop it to hear it";position:fixed;inset:14px;z-index:9;display:grid;place-items:center;border:3px dashed #fff;border-radius:24px;background:#000c;color:#fff;font-size:40px;pointer-events:none}
 @media(max-width:1640px){#tip{display:none}}
-@media(max-width:1200px){#bar{gap:8px 12px}#bar .w{display:none}#bar button{padding:0 12px}#bar .step{padding:0}}
+@media(max-width:1200px){#bar{gap:8px 12px}#bar .w{display:none}#bar button{padding:0 12px}#bar .step{padding:0}#bar input{width:84px}}
+@media(max-width:1060px){main{grid-template-rows:25% 66px 1fr 116px}#bar{flex-wrap:wrap;align-content:center}#read,#photo{bottom:124px}}
 @media(max-width:760px),(pointer:coarse) and (max-width:900px) and (orientation:portrait){
  main{grid-template-rows:19% 50px 1fr 160px}
  #axis .m,.key small{display:none}#axis .first{left:8px!important;transform:none}#axis .last{left:auto!important;right:8px;transform:none}
@@ -60,9 +70,10 @@ main{position:relative;height:100dvh;min-height:480px;display:grid;grid-template
  .key{height:calc((.3 + var(--h)*.7)*97%)}
  #read{left:16px;right:16px;width:auto;bottom:164px;text-align:left}
  #hz{font-size:32px}#what{margin:2px 0 0;font-size:14px}.zone{font-size:14px!important}
+ #photo{right:24px;bottom:172px}#photo canvas{height:74px;max-width:34vw}.pic #read{width:auto;right:46%}.pic #hz{font-size:26px}
  #board{padding-bottom:86px}
  #bar{flex-wrap:wrap;padding:0 12px;align-content:center;gap:6px 10px}
- #bar .w{display:none}#bar input{width:84px}
+ #bar .w,#bar label{display:none}#board{padding-bottom:116px}
 }
 @media(prefers-reduced-motion:reduce){.key{transition:none}.key.on{transform:none}}
 </style>
@@ -82,9 +93,11 @@ main{position:relative;height:100dvh;min-height:480px;display:grid;grid-template
   <button id="hear" aria-pressed="true">Hear the silent parts</button>
   <button id="rec">Record a loop</button>
   <button id="song">Play a song</button>
+  <button id="pic">Play a picture</button><input id="file" type="file" accept="image/*" hidden>
   <label><span class="w">Volume</span><input id="vol" type="range" min="0" max="100" value="70" aria-label="Volume"></label>
   <span id="tip">Hold Shift to play a note as its color. Space sustains.</span>
  </div>
+ <div id="photo" hidden><canvas role="button" tabindex="0" aria-label="Play the picture again"></canvas><i></i><button id="shut" aria-label="Remove the picture">×</button></div>
  <div id="read"><div id="hz">20 Hz to the end</div><p id="what">Press a key, or slide along the wave. Hold Shift to play a note as its color.</p></div>
 </main>
 <script>
@@ -295,6 +308,73 @@ function songEvents([notes, bpm]) { // once as sound, then the same tune 40 octa
   return [ev, t + .5];
 }
 
+/* ---------- pictures: read left to right, each stripe pressing the keys of its strongest colors ---------- */
+const STRIPES = 48, STEP = .21;
+const hueOf = (r, g, b) => { const hi = Math.max(r, g, b), c = hi - Math.min(r, g, b); return c ? 60 * (hi === r ? ((g - b) / c + 6) % 6 : hi === g ? (b - r) / c + 2 : (r - g) / c + 4) : 0; };
+function keysFor(r, g, b) { // one pixel, 0..255 -> which of the twelve color keys, F sharp first
+  const h = hueOf(r, g, b), v = Math.max(r, g, b) / 255;
+  if (h >= 288 && h < 342) return [1, 10]; // pink is not in the rainbow: it is red and violet light together
+  if (h >= 342 || h < 14) return [v < .5 ? 0 : v < .8 ? 1 : 2];
+  if (h >= 262) return [v < .6 ? 11 : 10];
+  let best = 3, gap = 999; for (let i = 3; i < 10; i++) { const d = Math.abs(h - lightHue[i]); if (d < gap) { gap = d; best = i; } } return [best];
+}
+let lightHue;
+function readPicture(img) { // -> [[keys...], ...], one list per stripe
+  lightHue ??= lightKeys.map(k => hueOf(...lightOf(k.f).map(enc)));
+  const w = STRIPES * 4, h = 96, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const k = c.getContext('2d', { willReadFrequently: true }); k.imageSmoothingQuality = 'high'; k.drawImage(img, 0, 0, w, h);
+  const d = k.getImageData(0, 0, w, h).data, steps = [];
+  for (let s = 0; s < STRIPES; s++) {
+    const votes = new Array(12).fill(0); let color = 0, bright = 0, seen = 0;
+    for (let y = 0; y < h; y++) for (let x = s * 4; x < s * 4 + 4; x++) {
+      const i = (y * w + x) * 4, a = d[i + 3] / 255, r = d[i], g = d[i + 1], b = d[i + 2], c = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+      seen += a; bright += a * (.2126 * r + .7152 * g + .0722 * b) / 255;
+      if (c > .1) { color += a * c; for (const n of keysFor(r, g, b)) votes[n] += a * c; }
+    }
+    if (seen < h * .4) { steps.push([]); continue; }
+    color /= seen; bright /= seen;
+    if (color > .06) { // the stripe's strongest colors take turns leading, and the top one joins in when far enough away to sound good
+      const order = votes.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]), top = order[0][1];
+      const strong = order.filter(([v]) => v > order[0][0] * .15).slice(0, 4).map(o => o[1]), lead = strong[(s >> 1) % strong.length], far = Math.abs(lead - top);
+      const pair = lead === top ? strong.find(n => Math.abs(n - top) >= 3 && Math.abs(n - top) <= 9) : far >= 3 && far <= 9 ? top : undefined;
+      steps.push([lightKeys[lead], ...(pair === undefined || lead !== top && s % 4 > 1 ? [] : [lightKeys[pair]])]);
+    } else if (bright < .035) steps.push([]); // black is a rest
+    else { const tune = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21]; steps.push([soundKeys[tune[Math.min(9, bright * 10 | 0)]]]); } // greys: the brighter, the higher
+  }
+  return steps;
+}
+function pictureEvents(steps) { // neighbors that match become one longer note, up to four stripes
+  const ev = [];
+  for (let i = 0; i < steps.length;) {
+    let n = 1; const same = j => steps[j] && steps[j].length === steps[i].length && steps[j].every((k, x) => k === steps[i][x]);
+    while (n < 4 && same(i + n)) n++;
+    steps[i].forEach((key, x) => ev.push({ t: i * STEP, type: 's', id: 'n' + x, f: key.f, key }, { t: (i + n) * STEP - .03, type: 'e', id: 'n' + x }));
+    i += n;
+  }
+  return ev.sort((a, b) => a.t - b.t);
+}
+let picture = null;
+const photo = $('photo'), scan = photo.querySelector('i'), shown = photo.querySelector('canvas');
+function playPicture() {
+  if (!picture?.some(s => s.length)) return;
+  stopBack('song'); stopBack('pic'); wake();
+  const len = STRIPES * STEP; scan.classList.remove('go'); scan.offsetWidth; scan.style.setProperty('--len', len + 's'); scan.classList.add('go');
+  $('pic').textContent = 'Stop the picture';
+  playBack('pic', pictureEvents(picture), len, false, () => { scan.classList.remove('go'); $('pic').textContent = 'Play a picture'; });
+}
+let picking = 0;
+async function openPicture(file) {
+  if (!file) return;
+  const turn = ++picking; stopBack('pic');
+  let img; try { img = await createImageBitmap(file); } catch { }
+  if (turn !== picking) return img?.close();
+  if (!img) { $('hz').textContent = 'No picture'; $('what').textContent = 'That file will not open as a picture. Try a JPG or PNG.'; return; }
+  const k = Math.min(1, 640 / Math.max(img.width, img.height)); shown.width = Math.max(1, img.width * k); shown.height = Math.max(1, img.height * k);
+  shown.getContext('2d').drawImage(img, 0, 0, shown.width, shown.height);
+  picture = readPicture(img); img.close(); photo.hidden = false; document.body.classList.add('pic');
+  if (picture.some(s => s.length)) playPicture(); else { $('hz').textContent = 'Silence'; $('what').textContent = 'This picture is black or see-through, so there is nothing to play.'; }
+}
+
 /* ---------- the keys: longer wave, longer key ---------- */
 const LOW = ['KeyZ', 'KeyS', 'KeyX', 'KeyD', 'KeyC', 'KeyV', 'KeyG', 'KeyB', 'KeyH', 'KeyN', 'KeyJ', 'KeyM'];
 const HIGH = ['KeyQ', 'Digit2', 'KeyW', 'Digit3', 'KeyE', 'KeyR', 'Digit5', 'KeyT', 'Digit6', 'KeyY', 'Digit7', 'KeyU'];
@@ -368,14 +448,14 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const i = codes.indexOf(e.code);
   if (i >= 0) { e.preventDefault(); if (!e.repeat) { const k = e.shiftKey ? lightKeys[(i + 6) % 12] : soundKeys[i]; start(e.code, k.f, k); } return; }
-  if (e.target.matches('#bar button,#bar input')) return;
+  if (e.target.matches('#bar button,#bar input,#shut')) return;
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) setSustain(true); }
   if (e.key === 'ArrowLeft') setOctave(octave - 1);
   if (e.key === 'ArrowRight') setOctave(octave + 1);
 });
 addEventListener('keyup', e => { end(e.code); if (e.code === 'Space' && !e.target.matches('#bar button,#bar input')) setSustain(false); });
 addEventListener('blur', allOff);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { stopBack('loop'); stopBack('song'); allOff(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { stopBack('loop'); stopBack('song'); stopBack('pic'); allOff(); } });
 
 $('down').onclick = () => setOctave(octave - 1);
 $('up').onclick = () => setOctave(octave + 1);
@@ -388,9 +468,21 @@ $('rec').onclick = () => {
   const { ev, t0 } = rec; rec = null; $('rec').setAttribute('aria-pressed', false); $('rec').textContent = 'Record a loop';
   if (ev.length) { $('rec').textContent = 'Stop the loop'; playBack('loop', ev, Math.max(.3, (performance.now() - t0) / 1000), true, () => $('rec').textContent = 'Record a loop'); }
 };
+$('pic').onclick = () => players.has('pic') ? stopBack('pic') : (wake(), $('file').click());
+$('file').onchange = () => { openPicture($('file').files[0]); $('file').value = ''; };
+shown.onclick = playPicture;
+shown.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); playPicture(); } };
+$('shut').onclick = () => { picking++; stopBack('pic'); picture = null; photo.hidden = true; document.body.classList.remove('pic'); };
+let over = 0; const holds = e => [...e.dataTransfer?.types ?? []].includes('Files');
+addEventListener('dragenter', e => { if (holds(e)) { over++; document.body.classList.add('drop'); } });
+addEventListener('dragleave', e => { if (holds(e) && --over <= 0) { over = 0; document.body.classList.remove('drop'); } });
+addEventListener('dragover', e => { if (holds(e)) e.preventDefault(); });
+addEventListener('drop', e => { if (!holds(e)) return; e.preventDefault(); over = 0; document.body.classList.remove('drop'); openPicture(e.dataTransfer.files[0]); });
+addEventListener('paste', e => { const f = [...e.clipboardData?.files ?? []].find(f => f.type.startsWith('image/')); if (f) openPicture(f); });
 let nextSong = 0;
 $('song').onclick = () => {
   if (players.has('song')) return stopBack('song');
+  stopBack('pic');
   const [ev, len] = songEvents(SONGS[nextSong++ % SONGS.length]); $('song').textContent = 'Stop the song';
   playBack('song', ev, len, false, () => $('song').textContent = 'Play a song');
 };
